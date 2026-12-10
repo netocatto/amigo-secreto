@@ -22,6 +22,12 @@
   .wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:28px 16px 60px}
   h1{font-family:'Mountains of Christmas',cursive;color:#fff;text-align:center;font-size:clamp(2.4rem,8vw,3.6rem);margin:10px 0 4px;text-shadow:0 3px 0 var(--red-d),0 0 24px rgba(249,199,79,.45)}
   .cover{display:block;width:100%;max-width:520px;margin:8px auto 18px;border-radius:20px;border:6px solid #fff;box-shadow:0 0 0 4px var(--red),0 14px 34px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
+  body.friend-mode .cover{display:none}
+  .photo-card{background:#fff;border-radius:18px;padding:12px 12px 6px;box-shadow:0 14px 34px rgba(0,0,0,.45);max-width:520px;margin:0 auto 18px;transform:rotate(1deg)}
+  .photo-card img{width:100%;border-radius:12px;display:block}
+  .photo-card .cap{font-family:'Mountains of Christmas',cursive;color:var(--red-d);font-size:1.5rem;margin:8px 0 4px}
+  .video{position:relative;max-width:520px;margin:0 auto 18px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45);background:#000}
+  .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .sub{color:#dbe7f3;text-align:center;margin:0 0 22px}
   .card{background:var(--cream);border-radius:18px;padding:20px;box-shadow:0 12px 30px rgba(0,0,0,.35);border-top:8px solid var(--red);margin-bottom:18px;position:relative}
   .card h2{margin:0 0 12px;font-size:1.2rem;color:var(--red-d)}
@@ -29,7 +35,8 @@
   input,textarea{width:100%;padding:10px 12px;border:2px solid #e6d7bf;border-radius:10px;font:inherit;background:#fff}
   input:focus,textarea:focus{outline:none;border-color:var(--green-l)}
   textarea{resize:vertical;min-height:44px}
-  .person{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
+  .person{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed #e6d7bf}
+  .person .pmail{grid-column:1/-1}
   .person .wish{grid-column:1/-1}
   .btn{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-weight:800;cursor:pointer;transition:transform .1s,filter .15s}
   .btn:active{transform:scale(.97)}
@@ -120,6 +127,7 @@
       <div class="warn">⚠️ <b>Não abra os links dos outros</b>, senão você descobre quem eles tiraram. Mande cada link só para a pessoa certa. Os links já guardam tudo, então o site não precisa de servidor.</div>
       <div id="links"></div>
       <div class="row" style="margin-top:10px">
+        <button class="btn btn-red" id="forClaude">📨 Copiar para o Claude enviar</button>
         <button class="btn btn-ghost" id="download">⬇️ Baixar lista de links</button>
         <button class="btn btn-ghost" id="redo">🔄 Sortear de novo</button>
       </div>
@@ -139,6 +147,8 @@
     <div class="result" id="result">
       <div class="label">Você tirou...</div>
       <div class="name" id="who"></div>
+      <div class="photo-card"><img src="capa.jpg" alt="Foto da turma"><div class="cap" id="cap">Feliz Natal, turma! 🎄</div></div>
+      <div class="video" id="video"></div>
       <div class="card hidden" id="wishCard"><h2>🎁 Lista de desejos</h2><p id="wish"></p></div>
       <div class="card hidden" id="msgCard"><h2>📣 Recado</h2><p id="msg"></p></div>
       <p class="secret">🤫 Shhh! Não conte para ninguém.</p>
@@ -197,19 +207,21 @@ function showOrganizer(){
   if (saved){
     $('evName').value = saved.ev || 'Amigo Secreto 2026';
     $('evMsg').value = saved.msg || '';
-    (saved.people || []).forEach(p => addPerson(p.n, p.w));
+    (saved.people || []).forEach(p => addPerson(p.n, p.e || ''));
     if (saved.links) renderLinks(saved.links);
   }
   if (!$('people').children.length) { addPerson(); addPerson(); addPerson(); }
 }
 
-function addPerson(name='', wish=''){
+function addPerson(name='', email=''){
   const d = document.createElement('div');
   d.className = 'person';
   d.innerHTML = `
     <input class="pname" placeholder="Nome" maxlength="40">
-    <button class="btn btn-x" title="Remover">✕</button>`;
+    <button class="btn btn-x" title="Remover">✕</button>
+    <input class="pmail" type="email" placeholder="E-mail" maxlength="80">`;
   d.querySelector('.pname').value = name;
+  d.querySelector('.pmail').value = email;
   d.querySelector('.btn-x').onclick = () => { d.remove(); saveDraft(); };
   d.addEventListener('input', saveDraft);
   $('people').appendChild(d);
@@ -219,7 +231,7 @@ function addPerson(name='', wish=''){
 function getPeople(){
   return [...document.querySelectorAll('.person')].map(d => ({
     n: d.querySelector('.pname').value.trim(),
-    w: ''
+    e: d.querySelector('.pmail').value.trim()
   })).filter(p => p.n);
 }
 
@@ -254,6 +266,8 @@ $('draw').onclick = () => {
   const lower = people.map(p => p.n.toLowerCase());
   const dup = lower.find((n,i) => lower.indexOf(n) !== i);
   if (dup) { $('err').textContent = 'Tem nome repetido: "' + people[lower.indexOf(dup)].n + '". Diferencie (ex.: Ana S. e Ana P.).'; return; }
+  const bad = people.find(p => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.e));
+  if (bad) { $('err').textContent = 'Confira o e-mail de ' + bad.n + '.'; return; }
 
   // Embaralha e cada um tira o próximo da roda: ninguém tira a si mesmo
   const order = shuffle(people);
@@ -263,7 +277,7 @@ $('draw').onclick = () => {
   const links = order.map((giver, i) => {
     const rec = order[(i+1) % order.length];
     const payload = { e: ev, g: giver.n, r: rec.n, m: msg, t: Date.now() };
-    return { n: giver.n, url: base + '#s=' + enc(payload) };
+    return { n: giver.n, e: giver.e, url: base + '#s=' + enc(payload) };
   }).sort((a,b) => a.n.localeCompare(b.n, 'pt-BR'));
 
   renderLinks(links);
@@ -282,17 +296,23 @@ function renderLinks(links){
     d.className = 'link-item';
     d.innerHTML = `<b>🎁 Link de ${escapeHtml(l.n)}</b>
       <button class="btn btn-ghost">📋 Copiar</button>
-      <a class="btn btn-green" target="_blank" rel="noopener">WhatsApp</a>`;
+      <a class="btn btn-ghost mail">✉️ E-mail</a>
+      <a class="btn btn-green wa" target="_blank" rel="noopener">WhatsApp</a>`;
     d.querySelector('button').onclick = () => copy(l.url, 'Link de ' + l.n + ' copiado!');
     const text = `🎄 Oi, ${l.n}! Aqui é o seu link do *${ev}*. Abra para descobrir quem você tirou (é só seu, não mande para ninguém 🤫):\n${l.url}`;
-    d.querySelector('a').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    d.querySelector('a.wa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    d.querySelector('a.mail').href = 'mailto:' + (l.e || '') + '?subject=' + encodeURIComponent('🎁 ' + ev + ': seu amigo secreto') + '&body=' + encodeURIComponent(text.replace(/\*/g,''));
     box.appendChild(d);
   });
 }
 
+$('forClaude').onclick = () => {
+  if (!currentLinks) return;
+  copy('Claude, envie os e-mails do amigo secreto:\n' + currentLinks.map(l => `${l.n} | ${l.e} | ${l.url}`).join('\n'), 'Lista copiada! Cole no chat do Claude.');
+};
 $('download').onclick = () => {
   if (!currentLinks) return;
-  const txt = currentLinks.map(l => `${l.n}: ${l.url}`).join('\n\n');
+  const txt = currentLinks.map(l => `${l.n} (${l.e}): ${l.url}`).join('\n\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'}));
   a.download = 'links-amigo-secreto.txt'; a.click();
@@ -308,7 +328,9 @@ function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 
 /* ================= AMIGO ================= */
 function showFriend(p){
+  document.body.classList.add('friend-mode');
   $('friend').classList.remove('hidden');
+  $('cap').textContent = (p.e || 'Amigo Secreto') + ' 🎄';
   $('title').textContent = p.e || 'Amigo Secreto';
   document.title = (p.e || 'Amigo Secreto') + ' 🎁';
   $('hello').textContent = `Olá, ${p.g}! 🎄`;
@@ -324,9 +346,20 @@ function showFriend(p){
     setTimeout(() => {
       $('gift').classList.remove('shake'); $('gift').classList.add('open');
       $('tap').classList.add('hidden');
-      setTimeout(() => { $('result').classList.add('show'); burst(120); }, 450);
+      setTimeout(() => { $('result').classList.add('show'); burst(120); playVideo(); }, 450);
     }, 1000);
   };
+}
+
+/* ================= VÍDEO ================= */
+const VIDEO_ID = 'dQw4w9WgXcQ';
+function playVideo(){
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube-nocookie.com/embed/' + VIDEO_ID + '?autoplay=1&playsinline=1&rel=0';
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.allowFullscreen = true;
+  f.title = 'Vídeo';
+  $('video').appendChild(f);
 }
 
 /* ================= EFEITOS ================= */
