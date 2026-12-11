@@ -114,8 +114,8 @@
         <button class="btn btn-ghost" id="toggleBulk">Colar vários nomes</button>
       </div>
       <div id="bulkBox" class="hidden">
-        <label for="bulk">Um nome por linha (ou separados por vírgula)</label>
-        <textarea id="bulk" rows="4" placeholder="Ana&#10;Pedro&#10;Carla"></textarea>
+        <label for="bulk">Uma pessoa por linha: Nome - email</label>
+        <textarea id="bulk" rows="4" placeholder="Ana - ana@gmail.com&#10;Pedro - pedro@gmail.com"></textarea>
         <button class="btn btn-ghost" id="addBulk" style="margin-top:8px">Adicionar à lista</button>
       </div>
       <div class="err" id="err"></div>
@@ -210,7 +210,8 @@ function showOrganizer(){
     (saved.people || []).forEach(p => addPerson(p.n, p.e || ''));
     if (saved.links) renderLinks(saved.links);
   }
-  if (!$('people').children.length) { addPerson(); addPerson(); addPerson(); }
+  while ($('people').children.length < 4) addPerson();
+  ensureBlank();
 }
 
 function addPerson(name='', email=''){
@@ -222,10 +223,16 @@ function addPerson(name='', email=''){
     <input class="pmail" type="email" placeholder="E-mail" maxlength="80">`;
   d.querySelector('.pname').value = name;
   d.querySelector('.pmail').value = email;
-  d.querySelector('.btn-x').onclick = () => { d.remove(); saveDraft(); };
-  d.addEventListener('input', saveDraft);
+  d.querySelector('.btn-x').onclick = () => { d.remove(); ensureBlank(); saveDraft(); };
+  d.addEventListener('input', () => { ensureBlank(); saveDraft(); });
   $('people').appendChild(d);
   return d;
+}
+
+function ensureBlank(){
+  const rows = [...document.querySelectorAll('.person')];
+  const last = rows[rows.length-1];
+  if (!last || last.querySelector('.pname').value.trim() || last.querySelector('.pmail').value.trim()) addPerson();
 }
 
 function getPeople(){
@@ -242,13 +249,20 @@ function saveDraft(){
 $('evName').addEventListener('input', saveDraft);
 $('evMsg').addEventListener('input', saveDraft);
 
-$('addOne').onclick = () => addPerson().querySelector('.pname').focus();
+$('addOne').addEventListener('click', e => { e.preventDefault(); const d = addPerson(); d.scrollIntoView({block:'center'}); d.querySelector('.pname').focus(); });
 $('toggleBulk').onclick = () => $('bulkBox').classList.toggle('hidden');
 $('addBulk').onclick = () => {
-  const names = $('bulk').value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
-  // aproveita linhas vazias existentes
-  const empties = [...document.querySelectorAll('.person')].filter(d => !d.querySelector('.pname').value.trim());
-  names.forEach(n => { const e = empties.shift(); if (e) e.querySelector('.pname').value = n; else addPerson(n); });
+  const lines = $('bulk').value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  const empties = [...document.querySelectorAll('.person')].filter(d => !d.querySelector('.pname').value.trim() && !d.querySelector('.pmail').value.trim());
+  lines.forEach(line => {
+    const m = line.match(/[^\s<>,;|]+@[^\s<>,;|]+/);
+    const email = m ? m[0] : '';
+    const name = line.replace(email,'').replace(/[<>|;,\-–—:]+/g,' ').replace(/\s+/g,' ').trim();
+    if (!name) return;
+    const e = empties.shift();
+    if (e) { e.querySelector('.pname').value = name; e.querySelector('.pmail').value = email; } else addPerson(name, email);
+  });
+  ensureBlank();
   $('bulk').value=''; $('bulkBox').classList.add('hidden'); saveDraft();
 };
 
