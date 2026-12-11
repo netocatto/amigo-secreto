@@ -170,6 +170,7 @@
 <script>
 /* ---------- codificação dos links (embaralha o conteúdo para ninguém ler o par só de olhar) ---------- */
 const KEY = 'n@t4l-am1g0-s3cr3t0';
+let currentLinks = null;
 function enc(obj){
   const s = unescape(encodeURIComponent(JSON.stringify(obj)));
   let x = '';
@@ -190,15 +191,6 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on')
 function store(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
 
-/* ---------- roteamento ---------- */
-const hash = location.hash.slice(1);
-const params = new URLSearchParams(hash);
-if (params.get('s')) {
-  try { showFriend(dec(params.get('s'))); }
-  catch(e){ $('broken').classList.remove('hidden'); }
-} else {
-  showOrganizer();
-}
 
 /* ================= ORGANIZADOR ================= */
 function showOrganizer(){
@@ -242,7 +234,6 @@ function getPeople(){
   })).filter(p => p.n);
 }
 
-let currentLinks = null;
 function saveDraft(){
   store('as_draft', { ev:$('evName').value, msg:$('evMsg').value, people:getPeople(), links:currentLinks });
 }
@@ -390,6 +381,16 @@ function burst(n){
     document.body.appendChild(c);
     setTimeout(()=>c.remove(), 5500);
   }
+}
+
+/* ---------- roteamento ---------- */
+const hash = location.hash.slice(1);
+const params = new URLSearchParams(hash);
+if (params.get('s')) {
+  try { showFriend(dec(params.get('s'))); }
+  catch(e){ $('broken').classList.remove('hidden'); }
+} else {
+  try { showOrganizer(); } catch(e){ try{ localStorage.removeItem('as_draft'); }catch(_){} location.reload(); }
 }
 
 (function snow(){
